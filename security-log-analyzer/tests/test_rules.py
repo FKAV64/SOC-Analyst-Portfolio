@@ -1,7 +1,7 @@
 """Unit tests for logan detection rules."""
 
 from logan.parser import LogEvent
-from logan.rules import Alert, check_root_or_invalid_user
+from logan.rules import Alert, check_off_hours_login, check_root_or_invalid_user
 
 
 def make_event(
@@ -115,3 +115,104 @@ def test_r4_custom_threshold() -> None:
     # With threshold=2, 2 events should trigger
     alerts = check_root_or_invalid_user(events, threshold=2)
     assert len(alerts) == 1
+
+
+# ===========================================================================
+# R5: Off-Hours Login Tests
+# ===========================================================================
+
+def test_r5_off_hours_password_login_triggers() -> None:
+    """Positive test: Successful password login at 03:00 (outside 06-20) triggers R5."""
+    events = [
+        make_event(
+            timestamp="Jan 15 03:21:04",
+            user="analyst",
+            src_ip="192.168.1.50",
+            event_type="accepted_password",
+        )
+    ]
+
+    alerts = check_off_hours_login(events)
+
+    assert len(alerts) == 1
+    alert = alerts[0]
+    assert alert.rule_id == "R5"
+    assert alert.severity == "Medium"
+    assert alert.src_ip == "192.168.1.50"
+    assert alert.first_seen == "Jan 15 03:21:04"
+    assert alert.last_seen == "Jan 15 03:21:04"
+    assert len(alert.evidence) == 1
+
+
+def test_r5_off_hours_publickey_login_triggers() -> None:
+    """Positive test: Successful publickey login at 22:30 (outside 06-20) triggers R5."""
+    events = [
+        make_event(
+            timestamp="Jan 15 22:30:00",
+            user="deployer",
+            src_ip="192.168.1.60",
+            event_type="accepted_publickey",
+        )
+    ]
+
+    alerts = check_off_hours_login(events)
+    assert len(alerts) == 1
+    assert alerts[0].rule_id == "R5"
+
+
+def test_r5_business_hours_login_does_not_trigger() -> None:
+    """Negative test: Successful login during daytime (14:15) should not trigger."""
+    events = [
+        make_event(
+            timestamp="Jan 15 14:15:00",
+            user="analyst",
+            src_ip="192.168.1.50",
+            event_type="accepted_password",
+        ),
+        # Exactly at 06:00 (start boundary) is inside business hours
+        make_event(
+            timestamp="Jan 15 06:00:00",
+            user="analyst",
+            src_ip="192.168.1.50",
+            event_type="accepted_password",
+        ),
+    ]
+
+    alerts = check_off_hours_login(events)
+    assert len(alerts) == 0
+
+
+def test_r5_off_hours_failed_login_does_not_trigger() -> None:
+    """Negative test: A failed login at 03:00 is NOT an off-hours SUCCESS alert."""
+    events = [
+        make_event(
+            timestamp="Jan 15 03:21:04",
+            user="analyst",
+            src_ip="192.168.1.50",
+            event_type="failed_password",
+        )
+    ]
+
+    alerts = check_off_hours_login(events)
+    assert len(alerts) == 0
+
+
+def test_r5_custom_hours_configuration() -> None:
+    """Verify custom business hours (e.g. 08:00 - 17:00)."""
+    # 07:15 is inside default 06-20, but outside custom 08-17
+    events = [
+        make_event(
+            timestamp="Jan 15 07:15:00",
+            user="analyst",
+            src_ip="192.168.1.50",
+            event_type="accepted_password",
+        )
+    ]
+
+    # Default hours (6 to 20): no alert
+    assert len(check_off_hours_login(events)) == 0
+
+    # Custom hours (8 to 17): should trigger alert
+    alerts = check_off_hours_login(events, start_hour=8, end_hour=17)
+    assert len(alerts) == 1
+

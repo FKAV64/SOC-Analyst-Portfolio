@@ -155,4 +155,17 @@ def check_off_hours_login(
 
     Severity: Medium
     """
-    pass  # TODO: write detection logic here
+    alerts: list[Alert] = []
+    for event in events:
+        if event.src_ip and event.event_type in ["accepted_password", "accepted_publickey"]:
+            dt = parse_timestamp(event.timestamp)
+            if dt.hour < start_hour or dt.hour >= end_hour:
+                alerts.append(Alert(
+                    rule_id="R5",
+                    severity="Medium",
+                    src_ip=event.src_ip,
+                    first_seen=event.timestamp,
+                    last_seen=event.timestamp,
+                    evidence=[event.raw],
+                ))
+    return alerts
