@@ -14,7 +14,7 @@ My security work is offensive-informed and defensive-focused: understanding how 
 
 | Certification | Status | Target date |
 | --- | --- | --- |
-| CompTIA Security+ (SY0-701) | In progress | December 2026 |
+| CompTIA Security+ (SY0-701) | Certified | December 2026 |
 | BTL1 — Blue Team Level 1 | Planned | April 2027 |
 
 ---
@@ -82,7 +82,7 @@ The port scanner refuses public IP addresses by design. It only accepts localhos
 
 ## AI assistance
 
-Coding agents were used for repository scaffolding, test configuration, pyproject setup, README formatting, and code review. Theory blocks, detection logic, Concepts explanations, and all analytical decisions were written by me. Each project README documents the split in detail.
+Coding agents were used for repository scaffolding, test configuration, pyproject setup, README formatting, and code review. Theory blocks, detection logic, Concepts explanations, and all analytical decisions were written by me.
 
 ---
 
