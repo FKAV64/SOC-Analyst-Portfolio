@@ -6,7 +6,7 @@ Detection logic, thresholds, and severity decisions are written by the project a
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Sequence
@@ -75,7 +75,36 @@ def check_brute_force(
 
     Severity: Low
     """
-    pass  # TODO: write sliding-window detection logic here
+    # window holds the last N events for each IP address, where N = threshold
+    window: defaultdict[str, deque[LogEvent]] = defaultdict(deque)
+
+    alerts: list[Alert] = []
+    alerted_ips: set[str] = set() # Track which IPs have already triggered an alert to avoid alert fatigue
+
+    for event in events:
+        if event.src_ip and event.event_type in ["failed_password", "failed_password_invalid", "invalid_user"]:
+
+            # Add the event to the deque for this IP address
+            ip_window = window[event.src_ip]
+            ip_window.append(event)
+            newest_event_time = parse_timestamp(event.timestamp)
+            
+            # Remove events from the left of the deque that are outside the time window
+            while len(ip_window) > 1 and (newest_event_time - parse_timestamp(ip_window[0].timestamp)).total_seconds() > window_seconds:
+                ip_window.popleft()
+
+            # Add an alert if threshold is reached and this IP hasn't already triggered an alert
+            if len(ip_window) >= threshold and event.src_ip not in alerted_ips:
+                alerts.append(Alert(
+                    rule_id="R1",
+                    severity="Low",
+                    src_ip=event.src_ip,
+                    first_seen=ip_window[0].timestamp,
+                    last_seen=ip_window[-1].timestamp,
+                    evidence=[e.raw for e in ip_window],
+                ))
+                alerted_ips.add(event.src_ip)
+    return alerts
 
 
 def check_success_after_failure(
