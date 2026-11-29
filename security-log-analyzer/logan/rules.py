@@ -117,7 +117,45 @@ def check_success_after_failure(
 
     Severity: High
     """
-    pass  # TODO: write detection logic here
+    window: defaultdict[str, deque[LogEvent]] = defaultdict(deque)
+
+    alerts: list[Alert] = []
+
+    for event in events:
+        if not event.src_ip:
+            continue
+
+        ip_window = window[event.src_ip]
+
+        if event.event_type in ["failed_password", "failed_password_invalid", "invalid_user"]:
+            # Add the failure event to the deque for this IP address
+            ip_window.append(event)
+            newest_event_time = parse_timestamp(event.timestamp)
+
+            # Remove failure events from the left of the deque that are outside the time window
+            while ip_window and (newest_event_time - parse_timestamp(ip_window[0].timestamp)).total_seconds() > window_seconds:
+                ip_window.popleft()
+
+        elif event.event_type in ["accepted_password", "accepted_publickey"]:
+            # Evict stale failures relative to this successful login before checking the count
+            success_time = parse_timestamp(event.timestamp)
+
+            while ip_window and (success_time - parse_timestamp(ip_window[0].timestamp)).total_seconds() > window_seconds:
+                ip_window.popleft()
+
+            # Fire High-severity alert if failure_threshold was reached before this success
+            if len(ip_window) >= failure_threshold:
+                alerts.append(Alert(
+                    rule_id="R2",
+                    severity="High",
+                    src_ip=event.src_ip,
+                    first_seen=ip_window[0].timestamp,
+                    last_seen=event.timestamp,
+                    evidence=[e.raw for e in ip_window] + [event.raw],
+                ))
+                ip_window.clear()  # Clear the window after a successful login to avoid duplicate alerts
+
+    return alerts
 
 
 def check_password_spray(
