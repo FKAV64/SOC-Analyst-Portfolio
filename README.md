@@ -43,7 +43,7 @@ SOC-Analyst-Portfolio/
 │   ├── tests/                 # pytest suite
 │   ├── pyproject.toml
 │   └── README.md
-├── security-log-analyzer/     # Project 2 — active (Stage 1)
+├── security-log-analyzer/     # Project 2 — active (Stage 2 complete)
 │   ├── logan/                 # Parser, rules, reporter modules
 │   ├── tests/                 # pytest suite & synthetic fixtures
 │   ├── samples/               # Sanitized sample auth logs

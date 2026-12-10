@@ -32,6 +32,22 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
+## Usage
+
+Run the analyzer from the `security-log-analyzer` directory:
+
+```powershell
+python -m logan analyze samples/sample_auth.log
+```
+
+Override any detection threshold or time window via CLI flags:
+
+```powershell
+python -m logan analyze samples/sample_auth.log --brute-threshold 3 --spray-threshold 4 --start-hour 8 --end-hour 17
+```
+
+Run `python -m logan analyze --help` to see all available flags (`--brute-threshold`, `--brute-window`, `--saf-threshold`, `--saf-window`, `--spray-threshold`, `--spray-window`, `--root-threshold`, `--start-hour`, `--end-hour`).
+
 ## Project Structure
 
 ```
@@ -40,18 +56,20 @@ security-log-analyzer/
   pyproject.toml        # Project configuration and test settings
   logan/
     __init__.py
-    parser.py           # line -> LogEvent dataclass & parsing engine
-    rules.py            # detection rules -> Alert (Stage 2)
+    __main__.py         # Enables `python -m logan` execution (Stage 2)
+    parser.py           # line -> LogEvent dataclass & parsing engine (Stage 1)
+    rules.py            # detection rules R1-R5 -> Alert (Stage 2)
+    cli.py              # argparse CLI entry point & threshold flags (Stage 2)
     report.py           # JSON + HTML/Markdown output (Stage 3)
-    cli.py              # CLI entry point (Stage 3)
   tests/
     fixtures/           # Synthetic logs for testing
     test_parser.py      # Unit tests for parser (Stage 1)
     test_rules.py       # Unit tests for detection rules (Stage 2)
+    test_cli.py         # Unit tests for CLI flag wiring (Stage 2)
   samples/              # Sanitized sample logs
 ```
 
 ## AI assistance
 
-AI assistance was used for the repository scaffold, regex parser boilerplate, and pytest fixtures. Detection logic, sliding window implementation, the Background section, and Known Limitations are written by the project author.
+AI assistance was used for the repository scaffold, regex parser boilerplate, `argparse` CLI wiring, and pytest fixtures/tests. Detection logic, sliding window implementation, the Background section, and Known Limitations are written by the project author.
 
