@@ -167,8 +167,34 @@ def check_password_spray(
 
     Severity: Low
     """
-    pass  # TODO: write detection logic here
+    window: defaultdict[str, deque[LogEvent]] = defaultdict(deque)
+    alerts: list[Alert] = []
+    alerted_ips: set[str] = set()
 
+    for event in events:
+        if event.src_ip and event.user and event.event_type in ["failed_password", "failed_password_invalid", "invalid_user"]:
+            ip_window = window[event.src_ip]
+            ip_window.append(event)
+            newest_event_time = parse_timestamp(event.timestamp)
+
+            # Remove events from the left of the deque that are outside the time window
+            while len(ip_window) > 1 and (newest_event_time - parse_timestamp(ip_window[0].timestamp)).total_seconds() > window_seconds:
+                ip_window.popleft()
+
+            # Count distinct usernames in the current window
+            distinct_users = {e.user for e in ip_window}
+
+            if len(distinct_users) >= threshold and event.src_ip not in alerted_ips:
+                alerts.append(Alert(
+                    rule_id="R3",
+                    severity="Low",
+                    src_ip=event.src_ip,
+                    first_seen=ip_window[0].timestamp,
+                    last_seen=ip_window[-1].timestamp,
+                    evidence=[e.raw for e in ip_window],
+                ))
+                alerted_ips.add(event.src_ip)
+    return alerts
 
 def check_root_or_invalid_user(
     events: Sequence[LogEvent],

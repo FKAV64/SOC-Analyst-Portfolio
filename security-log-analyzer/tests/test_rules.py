@@ -2,11 +2,11 @@
 
 from logan.parser import LogEvent
 from logan.rules import (
-    Alert,
     check_brute_force,
     check_off_hours_login,
     check_root_or_invalid_user,
     check_success_after_failure,
+    check_password_spray
 )
 
 
@@ -396,4 +396,101 @@ def test_r2_clears_window_after_alert_no_duplicate() -> None:
     alerts = check_success_after_failure(events, failure_threshold=3, window_seconds=900)
     assert len(alerts) == 1
 
+# ===========================================================================
+# R3: Password Spray
+# ===========================================================================
+
+def test_r3_password_spray_triggers_alert() -> None:
+    """Positive test: 5 failures within 10 minutes from one IP on different user accounts triggers R3."""
+    events = [
+        make_event(timestamp="Jan 15 03:00:00", src_ip="192.168.1.10", user="John", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:02:00", src_ip="192.168.1.10", user="Mary", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:04:00", src_ip="192.168.1.10", user="Jack", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:06:00", src_ip="192.168.1.10", user="Tom", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:08:00", src_ip="192.168.1.10", user="Donfack", event_type="failed_password"),
+    ]
+
+    alerts = check_password_spray(events, threshold=5, window_seconds=600)
+
+    assert len(alerts) == 1
+    alert = alerts[0]
+    assert alert.rule_id == "R3"
+    assert alert.severity == "Low"
+    assert alert.src_ip == "192.168.1.10"
+    assert alert.first_seen == "Jan 15 03:00:00"
+    assert alert.last_seen == "Jan 15 03:08:00"
+    assert len(alert.evidence) == 5
+
+
+def test_r3_same_user_repeated_does_not_trigger() -> None:
+    """Negative test: 5 failures on the same username is brute force (R1), not spray (R3)."""
+    events = [
+        make_event(timestamp="Jan 15 03:00:00", src_ip="192.168.1.10", user="analyst", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:01:00", src_ip="192.168.1.10", user="analyst", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:02:00", src_ip="192.168.1.10", user="analyst", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:03:00", src_ip="192.168.1.10", user="analyst", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:04:00", src_ip="192.168.1.10", user="analyst", event_type="failed_password"),
+    ]
+
+    alerts = check_password_spray(events, threshold=5, window_seconds=600)
+    assert len(alerts) == 0
+
+
+def test_r3_attempts_spread_outside_window_do_not_trigger() -> None:
+    """Negative test: 5 distinct usernames spread across hours should be evicted, not alert."""
+    events = [
+        make_event(timestamp="Jan 15 01:00:00", src_ip="192.168.1.10", user="user1", event_type="failed_password"),
+        make_event(timestamp="Jan 15 02:00:00", src_ip="192.168.1.10", user="user2", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:00:00", src_ip="192.168.1.10", user="user3", event_type="failed_password"),
+        make_event(timestamp="Jan 15 04:00:00", src_ip="192.168.1.10", user="user4", event_type="failed_password"),
+        make_event(timestamp="Jan 15 05:00:00", src_ip="192.168.1.10", user="user5", event_type="failed_password"),
+    ]
+
+    alerts = check_password_spray(events, threshold=5, window_seconds=600)
+    assert len(alerts) == 0
+
+
+def test_r3_below_threshold_does_not_trigger() -> None:
+    """Negative test: 4 distinct usernames within window when threshold is 5."""
+    events = [
+        make_event(timestamp="Jan 15 03:00:00", src_ip="192.168.1.10", user="user1", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:01:00", src_ip="192.168.1.10", user="user2", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:02:00", src_ip="192.168.1.10", user="user3", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:03:00", src_ip="192.168.1.10", user="user4", event_type="failed_password"),
+    ]
+
+    alerts = check_password_spray(events, threshold=5, window_seconds=600)
+    assert len(alerts) == 0
+
+
+def test_r3_multiple_ips_separated() -> None:
+    """Negative test: Distinct usernames split across separate IPs must not be combined."""
+    events = [
+        make_event(timestamp="Jan 15 03:00:00", src_ip="192.168.1.10", user="user1", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:01:00", src_ip="192.168.1.10", user="user2", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:02:00", src_ip="192.168.1.10", user="user3", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:03:00", src_ip="192.168.1.20", user="user4", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:04:00", src_ip="192.168.1.20", user="user5", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:05:00", src_ip="192.168.1.20", user="user6", event_type="failed_password"),
+    ]
+
+    alerts = check_password_spray(events, threshold=5, window_seconds=600)
+    assert len(alerts) == 0
+
+
+def test_r3_mixed_failure_types_and_no_duplicate_alert() -> None:
+    """Positive test: Mixed failure types count toward spray and ongoing burst fires only once."""
+    events = [
+        make_event(timestamp="Jan 15 03:00:00", src_ip="192.168.1.10", user="user1", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:01:00", src_ip="192.168.1.10", user="user2", event_type="failed_password_invalid"),
+        make_event(timestamp="Jan 15 03:02:00", src_ip="192.168.1.10", user="user3", event_type="invalid_user"),
+        make_event(timestamp="Jan 15 03:03:00", src_ip="192.168.1.10", user="user4", event_type="failed_password"),
+        make_event(timestamp="Jan 15 03:04:00", src_ip="192.168.1.10", user="user5", event_type="invalid_user"),
+        make_event(timestamp="Jan 15 03:05:00", src_ip="192.168.1.10", user="user6", event_type="failed_password"),
+    ]
+
+    alerts = check_password_spray(events, threshold=5, window_seconds=600)
+    assert len(alerts) == 1
+    assert alerts[0].rule_id == "R3"
+    assert len(alerts[0].evidence) == 5
 
