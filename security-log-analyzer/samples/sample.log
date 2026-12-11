@@ -1,0 +1,23 @@
+Jan 15 03:20:00 server sshd[1000]: Server listening on 0.0.0.0 port 22.
+Jan 15 03:20:05 server sshd[1001]: Invalid user admin from 192.0.2.88 port 41200
+Jan 15 03:20:06 server sshd[1001]: Failed password for invalid user admin from 192.0.2.88 port 41200 ssh2
+Jan 15 03:20:10 server sshd[1002]: Invalid user test from 192.0.2.88 port 41202
+Jan 15 03:20:11 server sshd[1002]: Failed password for invalid user guest from 192.0.2.88 port 41204 ssh2
+Jan 15 03:21:00 server sshd[1010]: Failed password for root from 198.51.100.22 port 50100 ssh2
+Jan 15 03:21:05 server sshd[1011]: Failed password for root from 198.51.100.22 port 50102 ssh2
+Jan 15 03:21:10 server sshd[1012]: Failed password for root from 198.51.100.22 port 50104 ssh2
+Jan 15 03:21:15 server sshd[1013]: Failed password for root from 198.51.100.22 port 50106 ssh2
+Jan 15 03:21:20 server sshd[1014]: Failed password for root from 198.51.100.22 port 50108 ssh2
+Jan 15 03:22:00 server sshd[1020]: Accepted publickey for deployer from 10.10.0.5 port 48123 ssh2: RSA SHA256:examplehashkey
+Jan 15 10:15:00 server sshd[1030]: Failed password for analyst from 203.0.113.45 port 55100 ssh2
+Jan 15 10:15:10 server sshd[1031]: Failed password for analyst from 203.0.113.45 port 55101 ssh2
+Jan 15 10:15:20 server sshd[1032]: Failed password for analyst from 203.0.113.45 port 55102 ssh2
+Jan 15 10:15:30 server sshd[1033]: Accepted password for analyst from 203.0.113.45 port 55103 ssh2
+Jan 15 11:30:00 server sshd[1040]: Accepted publickey for devops from 10.10.0.12 port 49152 ssh2: RSA SHA256:examplehashkey2
+Jan 15 14:00:00 server sshd[1050]: Failed password for alice from 192.0.2.15 port 60100 ssh2
+Jan 15 14:00:10 server sshd[1051]: Failed password for bob from 192.0.2.15 port 60101 ssh2
+Jan 15 14:00:20 server sshd[1052]: Failed password for charlie from 192.0.2.15 port 60102 ssh2
+Jan 15 14:00:30 server sshd[1053]: Failed password for dave from 192.0.2.15 port 60103 ssh2
+Jan 15 14:00:40 server sshd[1054]: Failed password for eve from 192.0.2.15 port 60104 ssh2
+Jan 15 14:01:00 server sudo: devops : TTY=pts/0 ; PWD=/home/devops ; USER=root ; COMMAND=/bin/systemctl status sshd
+Jan 15 14:01:30 server CRON[1060]: (root) CMD (/usr/local/bin/logcheck.sh)
