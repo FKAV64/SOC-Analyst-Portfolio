@@ -50,6 +50,14 @@ rule_id R3: Password Spray
 rule_id R4: Root / Invalid User Attempts
 rule_id R5: Off-Hours Login
 """
+RULE_METADATA: dict[str, tuple[str, str]] = {
+    "R1": ("Brute Force", "T1110.001"),
+    "R2": ("Success After Failure", "T1110"),
+    "R3": ("Password Spray", "T1110.003"),
+    "R4": ("Root / Invalid User Attempts", "T1110"),
+    "R5": ("Off-Hours Login", "T1078.003"),
+}
+
 @dataclass
 class Alert:
     """Represents a security alert raised by a detection rule."""

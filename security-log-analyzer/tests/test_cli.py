@@ -1,5 +1,6 @@
 """Unit tests for logan CLI flag parsing and rule wiring."""
 
+import json
 from pathlib import Path
 
 from logan.cli import build_parser, main, run_analysis
@@ -22,6 +23,7 @@ def test_cli_default_thresholds_match_rules() -> None:
     assert args.root_threshold == 3
     assert args.start_hour == 6
     assert args.end_hour == 20
+    assert args.output is None
 
 
 def test_cli_flags_override_rule_thresholds(tmp_path: Path) -> None:
@@ -109,3 +111,97 @@ def test_main_analyzes_sample_file_successfully(tmp_path: Path, capsys) -> None:
     assert exit_code == 0
     assert "Parsed events: 3" in captured.out
     assert "R4" in captured.out
+
+
+def test_main_json_output_file(tmp_path: Path) -> None:
+    """Verify a .json output path writes a parseable JSON report."""
+    log_file = tmp_path / "sample.log"
+    log_file.write_text(
+        "\n".join(
+            [
+                "Jan 15 03:00:00 server sshd[1]: Failed password for root from 192.0.2.15 port 22 ssh2",
+                "Jan 15 03:01:00 server sshd[2]: Failed password for root from 192.0.2.15 port 22 ssh2",
+                "Jan 15 03:02:00 server sshd[3]: Failed password for root from 192.0.2.15 port 22 ssh2",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    out_file = tmp_path / "report.json"
+    exit_code = main(["analyze", str(log_file), "--output", str(out_file)])
+
+    assert exit_code == 0
+    payload = json.loads(out_file.read_text(encoding="utf-8"))
+    assert payload["summary"]["total_alerts"] == 1
+    assert payload["alerts"][0]["rule_id"] == "R4"
+
+
+def test_main_html_output_file(tmp_path: Path) -> None:
+    """Verify a .html output path writes a complete HTML report file."""
+    log_file = tmp_path / "sample.log"
+    out_file = tmp_path / "reports" / "report.html"
+    log_file.write_text(
+        "\n".join(
+            [
+                "Jan 15 03:00:00 server sshd[1]: Failed password for root from 192.0.2.15 port 22 ssh2",
+                "Jan 15 03:01:00 server sshd[2]: Failed password for root from 192.0.2.15 port 22 ssh2",
+                "Jan 15 03:02:00 server sshd[3]: Failed password for root from 192.0.2.15 port 22 ssh2",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    exit_code = main(["analyze", str(log_file), "--output", str(out_file)])
+
+    assert exit_code == 0
+    assert out_file.is_file()
+    html_content = out_file.read_text(encoding="utf-8")
+    assert "T1110" in html_content
+    assert "Per-IP Timeline" in html_content
+
+
+def test_main_text_output_file(tmp_path: Path) -> None:
+    """Verify a .txt output path writes the summarized text report."""
+    log_file = tmp_path / "sample.log"
+    out_file = tmp_path / "report.txt"
+    log_file.write_text(
+        "Jan 15 03:00:00 server sshd[1]: Failed password for root from 192.0.2.15 port 22 ssh2",
+        encoding="utf-8",
+    )
+
+    exit_code = main(["analyze", str(log_file), "--output", str(out_file)])
+
+    assert exit_code == 0
+    assert "Parsed events: 1" in out_file.read_text(encoding="utf-8")
+
+
+def test_main_output_extension_is_case_insensitive(tmp_path: Path) -> None:
+    """Verify output format inference accepts uppercase extensions."""
+    log_file = tmp_path / "sample.log"
+    out_file = tmp_path / "report.JSON"
+    log_file.write_text(
+        "Jan 15 03:00:00 server sshd[1]: Failed password for root from 192.0.2.15 port 22 ssh2",
+        encoding="utf-8",
+    )
+
+    exit_code = main(["analyze", str(log_file), "--output", str(out_file)])
+
+    assert exit_code == 0
+    assert json.loads(out_file.read_text(encoding="utf-8"))["summary"]["parsed_events"] == 1
+
+
+def test_main_rejects_missing_or_unsupported_output_extension(tmp_path: Path, capsys) -> None:
+    """Verify missing and unsupported output extensions return a clear error."""
+    log_file = tmp_path / "sample.log"
+    log_file.write_text(
+        "Jan 15 03:00:00 server sshd[1]: Failed password for root from 192.0.2.15 port 22 ssh2",
+        encoding="utf-8",
+    )
+
+    for output_name in ("report", "report.md"):
+        exit_code = main(["analyze", str(log_file), "--output", str(tmp_path / output_name)])
+        captured = capsys.readouterr()
+
+        assert exit_code == 1
+        assert "unsupported output extension" in captured.err
+        assert "expected .txt, .json, or .html" in captured.err

@@ -8,6 +8,11 @@ import sys
 from typing import Sequence
 
 from logan.parser import LogEvent, parse_log
+from logan.report import (
+    format_text_report,
+    generate_html_report,
+    generate_json_report,
+)
 from logan.rules import (
     Alert,
     check_brute_force,
@@ -90,6 +95,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=20,
         help="R5: end of normal business hours 0-23 (default: %(default)s).",
     )
+    analyze_parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Write report to .txt, .json, or .html; format is inferred from the extension.",
+    )
 
     return parser
 
@@ -144,16 +155,49 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Error: log file not found: {args.logfile}", file=sys.stderr)
             return 1
 
+        output_format = None
+        if args.output is not None:
+            output_format = args.output.suffix.lower()
+            if output_format not in {".txt", ".json", ".html"}:
+                extension = args.output.suffix or "(none)"
+                print(
+                    f"Error: unsupported output extension '{extension}'; "
+                    "expected .txt, .json, or .html",
+                    file=sys.stderr,
+                )
+                return 1
+
         with args.logfile.open("r", encoding="utf-8", errors="replace") as fh:
             events, unparsed_count = parse_log(fh)
 
         alerts = run_analysis(events, args)
-        print(f"Parsed events: {len(events)} | Unparsed lines: {unparsed_count} | Alerts: {len(alerts)}")
-        for alert in alerts:
-            print(
-                f"[{alert.severity}] {alert.rule_id} | {alert.src_ip} | "
-                f"{alert.first_seen} -> {alert.last_seen} ({len(alert.evidence)} event(s))"
+
+        if output_format == ".json":
+            rendered = generate_json_report(
+                alerts,
+                parsed_count=len(events),
+                unparsed_count=unparsed_count,
+                source=str(args.logfile),
             )
+        elif output_format == ".html":
+            rendered = generate_html_report(
+                alerts,
+                parsed_count=len(events),
+                unparsed_count=unparsed_count,
+                source=str(args.logfile),
+            )
+        else:
+            rendered = format_text_report(
+                alerts,
+                parsed_count=len(events),
+                unparsed_count=unparsed_count,
+            )
+
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(rendered, encoding="utf-8")
+        else:
+            print(rendered)
         return 0
 
     return 1
