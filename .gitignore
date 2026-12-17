@@ -15,3 +15,11 @@ venv/
 00_AGENT.md
 00_AGENTS.md
 01_security-fundamentals.md
+
+# Generated log analysis reports
+security-log-analyzer/*.html
+security-log-analyzer/*.json
+security-log-analyzer/*.txt
+report.html
+report.json
+report.txt
