@@ -24,7 +24,7 @@ My security work is offensive-informed and defensive-focused: understanding how 
 | # | Project | What it builds | Status |
 | --- | --- | --- | --- |
 | 1 | [security-fundamentals](security-fundamentals/) | Python tools making Security+ concepts concrete: subnetting, hashing, ciphers, password entropy, TCP port scanning. Each script opens with a theory block written in my own words. | Active |
-| 2 | [security-log-analyzer](security-log-analyzer/) | Parse `auth.log`, detect SSH brute force, password spraying and success-after-failure, output a severity report. | Active |
+| 2 | [security-log-analyzer](security-log-analyzer/) | Parse `auth.log`, detect SSH brute force, password spraying and success-after-failure, output a severity report. | Complete |
 | 3 | phishing-email-analyzer | Parse `.eml` files, score phishing indicators (header mismatches, SPF/DKIM failures, lookalike domains), output a defanged IOC table. | Planned — Feb 2027 |
 | 4 | ioc-enrichment-cli | Query free-tier threat-intel APIs (AbuseIPDB, VirusTotal), cache results in SQLite, output a multi-source verdict report. | Planned — Mar 2027 |
 | 5 | wazuh-detection-lab | Home SIEM lab with 10 attack-to-detection write-ups, custom Wazuh rules, and a purple-team write-up detecting my own Back_Door_Project. | Planned — Apr 2027 |
@@ -43,8 +43,8 @@ SOC-Analyst-Portfolio/
 │   ├── tests/                 # pytest suite
 │   ├── pyproject.toml
 │   └── README.md
-├── security-log-analyzer/     # Project 2 — active (Stage 2 complete)
-│   ├── logan/                 # Parser, rules, reporter modules
+├── security-log-analyzer/     # Project 2 — complete
+│   ├── logan/                 # Parser, rules, CLI, and reporter modules
 │   ├── tests/                 # pytest suite & synthetic fixtures
 │   ├── samples/               # Sanitized sample auth logs
 │   ├── pyproject.toml
@@ -77,6 +77,28 @@ python tools/port_scanner.py 127.0.0.1 --ports 20-100
 ```
 
 The port scanner refuses public IP addresses by design. It only accepts localhost and private network ranges.
+
+---
+
+## How to run security-log-analyzer
+
+Python 3.11 or later required. Zero third-party runtime dependencies (`pytest` only for tests).
+
+```bash
+cd security-log-analyzer
+
+# install dev dependency (pytest only)
+python -m pip install -e ".[dev]"
+
+# run the test suite
+python -m pytest
+
+# print a text summary to the terminal
+python -m logan analyze samples/sample.log
+
+# generate a report file (format inferred from extension: .txt, .json, or .html)
+python -m logan analyze samples/sample.log --output report.html
+```
 
 ---
 

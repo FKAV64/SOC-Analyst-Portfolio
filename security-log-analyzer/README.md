@@ -56,6 +56,49 @@ python -m logan analyze samples/sample.log --brute-threshold 3 --spray-threshold
 
 Run `python -m logan analyze --help` to see all available flags (`--output`, `--brute-threshold`, `--brute-window`, `--saf-threshold`, `--saf-window`, `--spray-threshold`, `--spray-window`, `--root-threshold`, `--start-hour`, `--end-hour`).
 
+## Example Output
+
+Running `python -m logan analyze samples/sample.log` against the sanitized sample log produces:
+
+```text
+Parsed events: 20 | Unparsed lines: 3 | Alerts: 7
+[High] R2 - Success After Failure [T1110] | 203.0.113.45 | Jan 15 10:15:00 -> Jan 15 10:15:30 (4 event(s))
+[Medium] R4 - Root / Invalid User Attempts [T1110] | 192.0.2.88 | Jan 15 03:20:05 -> Jan 15 03:20:11 (4 event(s))
+[Medium] R4 - Root / Invalid User Attempts [T1110] | 198.51.100.22 | Jan 15 03:21:00 -> Jan 15 03:21:20 (5 event(s))
+[Medium] R5 - Off-Hours Login [T1078.003] | 10.10.0.5 | Jan 15 03:22:00 -> Jan 15 03:22:00 (1 event(s))
+[Low] R1 - Brute Force [T1110.001] | 198.51.100.22 | Jan 15 03:21:00 -> Jan 15 03:21:20 (5 event(s))
+[Low] R1 - Brute Force [T1110.001] | 192.0.2.15 | Jan 15 14:00:00 -> Jan 15 14:00:40 (5 event(s))
+[Low] R3 - Password Spray [T1110.003] | 192.0.2.15 | Jan 15 14:00:00 -> Jan 15 14:00:40 (5 event(s))
+```
+
+Using `--output report.json` exports structured alert records (truncated example):
+
+```json
+{
+  "summary": {
+    "parsed_events": 20,
+    "unparsed_lines": 3,
+    "total_alerts": 7,
+    "severity_counts": { "High": 1, "Medium": 3, "Low": 3 },
+    "unique_source_ips": 5
+  },
+  "alerts": [
+    {
+      "rule_id": "R2",
+      "rule_name": "Success After Failure",
+      "mitre_attack": "T1110",
+      "severity": "High",
+      "src_ip": "203.0.113.45",
+      "first_seen": "Jan 15 10:15:00",
+      "last_seen": "Jan 15 10:15:30",
+      "evidence_count": 4
+    }
+  ]
+}
+```
+
+Using `--output report.html` generates a standalone HTML report with summary cards, alerts grouped by severity, a per-IP timeline, and MITRE ATT&CK `T1110` tags.
+
 ## Project Structure
 
 ```
@@ -68,16 +111,17 @@ security-log-analyzer/
     parser.py           # line -> LogEvent dataclass & parsing engine (Stage 1)
     rules.py            # detection rules R1-R5 -> Alert
     cli.py              # argparse CLI entry point & threshold flags (Stage 2)
-    report.py           # JSON + HTML/Markdown output
+    report.py           # Text, JSON, and HTML report output (Stage 3)
   tests/
     fixtures/           # Synthetic logs for testing
     test_parser.py      # Unit tests for parser
     test_rules.py       # Unit tests for detection rules
     test_cli.py         # Unit tests for CLI flag wiring
+    test_report.py      # Unit tests for text, JSON, and HTML reports
   samples/              # Sanitized sample logs
 ```
 
-## Known Limitation
+## Known Limitations
 
 - **Offline Batch Processing Only:** `logan` analyzes static log files on demand rather than tailing `/var/log/auth.log` or streaming `systemd-journald` events in real time.
 - **No Log Rotation Continuity:** Each execution parses a single input file in isolation; attacks spanning a `logrotate` boundary (e.g., `auth.log.1` to `auth.log`) reset sliding-window counters.
@@ -88,8 +132,8 @@ security-log-analyzer/
 
 ## Architectural Decisions
 
-- **Sliding-Window Eviction with `collections.deque`:** `logan` uses `collections.deque` instead of a standard `list` to store per-IP event timestamps. Evicting expired entries from the left side of the window with `popleft()` runs in $O(1)$ time, whereas `list.pop(0)` requires shifting remaining elements in memory on every eviction, taking O(n) per operation.
-- **Alert Deduplication with `set`:** Already-flagged source IPs  are tracked in `set` structures so they do not trigger the same alert repeatedly which prevents alert fatigue.
+- **Sliding-Window Eviction with `collections.deque`:** `logan` uses `collections.deque` instead of a standard `list` to store per-IP event timestamps. Evicting expired entries from the left side of the window with `popleft()` runs in $O(1)$ time, whereas `list.pop(0)` requires shifting remaining elements in memory on every eviction, taking $O(n)$ per operation.
+- **Alert Deduplication with `set`:** Already-flagged source IPs are tracked in `set` structures so they do not trigger the same alert repeatedly, which prevents alert fatigue.
 
 ## AI assistance
 
