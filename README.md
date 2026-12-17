@@ -23,7 +23,7 @@ My security work is offensive-informed and defensive-focused: understanding how 
 
 | # | Project | What it builds | Status |
 | --- | --- | --- | --- |
-| 1 | [security-fundamentals](security-fundamentals/) | Python tools making Security+ concepts concrete: subnetting, hashing, ciphers, password entropy, TCP port scanning. Each script opens with a theory block written in my own words. | Active |
+| 1 | [security-fundamentals](security-fundamentals/) | Python tools making Security+ concepts concrete: subnetting, hashing, ciphers, password entropy, TCP port scanning. Each script opens with a theory block written in my own words. | Complete |
 | 2 | [security-log-analyzer](security-log-analyzer/) | Parse `auth.log`, detect SSH brute force, password spraying and success-after-failure, output a severity report. | Complete |
 | 3 | phishing-email-analyzer | Parse `.eml` files, score phishing indicators (header mismatches, SPF/DKIM failures, lookalike domains), output a defanged IOC table. | Planned — Feb 2027 |
 | 4 | ioc-enrichment-cli | Query free-tier threat-intel APIs (AbuseIPDB, VirusTotal), cache results in SQLite, output a multi-source verdict report. | Planned — Mar 2027 |
